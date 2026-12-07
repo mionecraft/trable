@@ -41,6 +41,7 @@ svg.chs{vertical-align:middle;display:inline-block}.mini svg.chs{vertical-align:
 .alerts{display:flex;flex-direction:column;gap:6px}
 .al{display:flex;gap:8px;align-items:center;font-size:14px;padding:8px 10px;border-radius:10px;cursor:pointer}
 .al.zero{background:#ffd0d0;border:2px solid #a01b20} .al.one{background:var(--redbg)}
+.al .alw{margin-left:auto;font-weight:800;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.al.zero .alw{color:#7a0f14}
 .al .tag{font-size:11px;font-weight:900;padding:2px 7px;border-radius:20px;color:#fff;white-space:nowrap}
 .al.zero .tag{background:#7a0f14} .al.one .tag{background:var(--red)}
 .none{color:var(--mut);font-size:14px}
@@ -162,7 +163,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 <div class="tab" data-tab="today">
  <div class="grid2">
   <section class="card"><h2 id="todayTitle">오늘</h2><div id="callnow"></div><div class="now" id="now"></div><div id="todayDay" style="display:none"></div><div class="hint" style="margin:8px 2px 0">🎭 이름 카드를 누르면 내 캐릭터를 고를 수 있어요 (안 골라도 돼요) · <a href="#" id="charBtn" style="color:var(--navy);font-weight:800">고르기</a></div></section>
-  <section class="card"><h2>⚠ 근무 인원 주의</h2><div class="hint" id="alHint" style="margin:-6px 0 8px"></div><div class="alerts" id="alerts"></div></section>
+  <section class="card" id="alCard"><h2>🚨 근무 인원 주의!</h2><div class="hint" id="alHint" style="margin:-6px 0 8px"></div><div class="alerts" id="alerts"></div></section>
  </div>
 </div>
 
@@ -366,6 +367,7 @@ function covHTML(info){
 }
 function axisHTML(){const t=[DS];for(let m=Math.ceil((DS+1)/180)*180;m<DE-60;m+=180)if(m-DS>=90)t.push(m);t.push(DE);return '<div class="axis">'+t.map(m=>'<span style="left:'+pct(m)+'%">'+hm(m).replace(":00","")+'시</span>').join("")+'</div>'}
 const segCls=n=>n===0?'s0':n<MIN?'s1':'s'+Math.max(2,Math.min(n,4));
+const funTxt=g=>g.inP.length===0?'😱 아무도 없어요!':g.inP.length===1?CHH(g.inP[0],22)+' 혼자!':g.inP.map(p=>CHH(p,18)).join(' ')+' 만 있어요';
 const lowTxt=g=>g.inP.length===0?'아무도 없음':g.inP.length===1?NM(g.inP[0])+' 혼자':g.inP.map(NM).join('·')+'만 ('+g.inP.length+'명)';
 function badge(info){
  const z=info.segs.filter(g=>g.inP.length===0), o=info.segs.filter(g=>g.inP.length>0&&g.inP.length<MIN);
@@ -414,7 +416,7 @@ function render(){ admGate();
    if(g.inP.length<MIN) al.push({s,g});
   });
  }
- $("alerts").innerHTML=al.length?al.map(x=>'<div class="al '+(x.g.inP.length?'one':'zero')+'" data-go="'+x.s+'"><span class="tag">⚠ '+x.g.inP.length+'명</span><b>'+md(x.s)+'</b> '+hm(x.g.a)+'~'+hm(x.g.b)+' · <b>'+lowTxt(x.g)+'</b></div>').join(""):'<div class="none">항상 '+MIN+'명 이상 근무 👍</div>';
+ $("alerts").innerHTML=al.length?al.map(x=>'<div class="al '+(x.g.inP.length?'one':'zero')+'" data-go="'+x.s+'"><span class="tag">⚠ '+x.g.inP.length+'명</span><b>'+md(x.s)+'</b> '+hm(x.g.a)+'~'+hm(x.g.b)+'<span class="alw">'+funTxt(x.g)+'</span></div>').join(""):'<div class="none">🍀 평화로운 팀! 항상 '+MIN+'명 이상 근무 중이에요</div>';
  $("alHint").textContent="근무시간("+hm(DS)+"~"+hm(DE)+")에 "+(MIN>1?(MIN-1)+"명 이하로":"아무도 없이")+" 남는 때 · 누르면 달력으로";
  // 월별 달력
  renderCal(today);
