@@ -111,8 +111,9 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 .cell.zero{background:#ffc9c9;border-color:#7a0f14}.cell.one{background:var(--redbg);border-color:var(--red)}
 .cell.sel{outline:3px solid var(--navy);outline-offset:-1px}.cell.today .n{background:var(--navy);color:#fff;border-radius:6px;padding:0 5px;align-self:flex-start}
 .cell.empty{border:0;background:transparent;cursor:default}
-.mini{font-size:10.5px;font-weight:800;color:#fff;border-radius:4px;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:15px}
+.mini{font-size:10.5px;font-weight:800;color:#fff;border-radius:4px;padding:1px 3px;white-space:normal;word-break:keep-all;line-height:14px}
 .cell .hn{font-size:10px;color:var(--red);font-weight:700}
+.mini .mt{display:block;font-size:9.5px;font-weight:700;white-space:normal;line-height:12px;letter-spacing:-.4px;opacity:.95}
 .legend{font-size:12px;color:var(--mut);margin:8px 2px 4px}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 6px}
 .legend .lz{background:#7a0f14}.legend .lo{background:var(--red)}
 #days .day{border-top:0;margin-top:8px}
@@ -424,7 +425,13 @@ function renderCal(today){
   let chips="";
   PEOPLE.forEach(p=>{const a=info.away[p]; if(!a.length) return;
    const full=a.some(x=>x.a===DS&&x.b===DE);
-   chips+='<span class="mini" style="background:'+(COLOR[a[0].it.kind]||"#495057")+'">'+p+' '+(KS[a[0].it.kind]||a[0].it.kind)+'</span>';});
+   const sh=m=>m%60?hm(m):String(m/60);
+   // 자리 비는 시간을 합친 뒤, 근무시간 안에서 남는 '근무하는 시간'을 보여 줌
+   const off=a.filter(x=>x.b>x.a).map(x=>[x.a,x.b]).sort((x,y)=>x[0]-y[0]);
+   const mg=[]; off.forEach(r=>{const l=mg[mg.length-1]; if(l&&r[0]<=l[1]) l[1]=Math.max(l[1],r[1]); else mg.push(r.slice());});
+   const work=[]; let cur=DS; mg.forEach(r=>{ if(r[0]>cur) work.push([cur,r[0]]); cur=Math.max(cur,r[1]); }); if(cur<DE) work.push([cur,DE]);
+   const tm=(full||!work.length)?"":"근무 "+work.map(r=>sh(r[0])+"-"+sh(r[1])).join(", ");
+   chips+='<span class="mini" style="background:'+(COLOR[a[0].it.kind]||"#495057")+'">'+(p.length===3?p.slice(1):p)+' '+(KS[a[0].it.kind]||a[0].it.kind)+(tm?'<span class="mt">'+tm+'</span>':'')+'</span>';});
   cells.push({s,h:'<div class="cell'+(z?' zero':o?' one':'')+(s===today?' today':'')+(s===selDay?' sel':'')+'" data-day="'+s+'"><span class="n">'+d+'</span>'+chips+'</div>'});
  }
  // 다 지나간 주는 줄째로 뺌
