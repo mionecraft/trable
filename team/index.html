@@ -25,6 +25,11 @@ header .sync{margin-left:auto;font-size:12px;color:var(--mut);text-align:right}
 .person{border-radius:12px;padding:9px 6px;text-align:center;border:2px solid var(--line)}
 .person b{display:block;font-size:15px}
 .person span{font-size:12px}
+.person{cursor:pointer}.person .emo{display:block;font-style:normal;font-size:24px;line-height:28px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chargrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:10px 0}
+.chargrid button{font-size:26px;padding:6px 0;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+.chargrid button.on{border-color:var(--navy);background:#e6f0fb}
 .person.in{background:var(--okbg);border-color:#9fdcbf}
 .person.out{background:#f1f3f7;color:#98a1b2}
 .callnow{font-size:15px;font-weight:800;padding:10px 12px;border-radius:12px;margin-bottom:10px}
@@ -153,7 +158,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 <!-- ① 오늘 -->
 <div class="tab" data-tab="today">
  <div class="grid2">
-  <section class="card"><h2 id="todayTitle">오늘</h2><div id="callnow"></div><div class="now" id="now"></div><div id="todayDay" style="display:none"></div></section>
+  <section class="card"><h2 id="todayTitle">오늘</h2><div id="callnow"></div><div class="now" id="now"></div><div id="todayDay" style="display:none"></div><div class="hint" style="margin:8px 2px 0">🎭 이름 카드를 누르면 내 캐릭터를 고를 수 있어요 (안 골라도 돼요) · <a href="#" id="charBtn" style="color:var(--navy);font-weight:800">고르기</a></div></section>
   <section class="card"><h2>⚠ 근무 인원 주의</h2><div class="hint" id="alHint" style="margin:-6px 0 8px"></div><div class="alerts" id="alerts"></div></section>
  </div>
 </div>
@@ -238,6 +243,8 @@ const DEF_TEAM="독서지원팀";
 const DEF_PEOPLE=[{id:"p1",name:"전선숙",label:"팀장님"},{id:"p2",name:"박지숙"},{id:"p3",name:"이은우"},{id:"p4",name:"손가인"}];
 let PPL=DEF_PEOPLE.map(o=>({...o})), PEOPLE=PPL.map(p=>p.name), pplSig="", TEAM=DEF_TEAM;
 const NM=p=>{const o=PPL.find(x=>x.name===p);return (o&&o.label)?o.label:p};
+const EM=p=>{const o=PPL.find(x=>x.name===p);return (o&&o.emoji)||""};
+const CH=p=>(EM(p)?EM(p)+" ":"")+NM(p);
 function setPeople(db){
  PPL=(db&&Array.isArray(db.people)&&db.people.length)?db.people:DEF_PEOPLE.map(o=>({...o}));
  PPL.forEach((p,i)=>{if(!p.id)p.id="p"+(i+1)});
@@ -334,7 +341,7 @@ async function mutate(fn){
 const $=id=>document.getElementById(id);
 const pct=m=>((m-DS)/(DE-DS)*100);
 function laneHTML(p,info,s){
- let h='<div class="lane"><div class="nm">'+NM(p)+'</div><div class="bar">'+ticks();
+ let h='<div class="lane"><div class="nm">'+CH(p)+'</div><div class="bar">'+ticks();
  info.away[p].forEach(x=>{
   const it=x.it, full=(x.a===DS&&x.b===DE);
   const w=pct(x.b)-pct(x.a);
@@ -378,7 +385,7 @@ function render(){ admGate();
   const inWork=mins>=DS&&mins<DE;
   $("now").innerHTML=PEOPLE.map(p=>{
    const x=info.away[p].find(x=>x.a<=t&&t<x.b);
-   return '<div class="person '+(x?'out':'in')+'"><b>'+NM(p)+'</b><span>'+(x?x.it.kind+' ~'+hm(x.b):'자리에 있음')+'</span></div>';
+   return '<div class="person '+(x?'out':'in')+'" data-char="'+esc(p)+'"><b>'+(EM(p)?'<i class="emo">'+EM(p)+'</i>':'')+NM(p)+'</b><span>'+(x?x.it.kind+' ~'+hm(x.b):'자리에 있음')+'</span></div>';
   }).join("");
   const seg=info.segs.find(g=>g.a<=t&&t<g.b)||{inP:PEOPLE};
   const n=seg.inP.length;
@@ -435,7 +442,7 @@ function renderCal(today){
    const mg=[]; off.forEach(r=>{const l=mg[mg.length-1]; if(l&&r[0]<=l[1]) l[1]=Math.max(l[1],r[1]); else mg.push(r.slice());});
    const work=[]; let cur=DS; mg.forEach(r=>{ if(r[0]>cur) work.push([cur,r[0]]); cur=Math.max(cur,r[1]); }); if(cur<DE) work.push([cur,DE]);
    const tm=(full||!work.length)?"":"근무 "+work.map(r=>sh(r[0])+"-"+sh(r[1])).join(", ");
-   chips+='<span class="mini" style="background:'+(COLOR[a[0].it.kind]||"#495057")+'">'+(p.length===3?p.slice(1):p)+' '+(KS[a[0].it.kind]||a[0].it.kind)+(tm?'<span class="mt">'+tm+'</span>':'')+'</span>';});
+   chips+='<span class="mini" style="background:'+(COLOR[a[0].it.kind]||"#495057")+'">'+EM(p)+(p.length===3?p.slice(1):p)+' '+(KS[a[0].it.kind]||a[0].it.kind)+(tm?'<span class="mt">'+tm+'</span>':'')+'</span>';});
   cells.push({s,h:'<div class="cell'+(z?' zero':o?' one':'')+(s===today?' today':'')+(s===selDay?' sel':'')+'" data-day="'+s+'"><span class="n">'+d+'</span>'+chips+'</div>'});
  }
  // 다 지나간 주는 줄째로 뺌
@@ -453,9 +460,25 @@ document.addEventListener("click",e=>{
  const ed=e.target.closest("[data-edit]"); if(ed){const it=DB.items.find(x=>x.id===ed.dataset.edit); if(it){startEdit(it,true); syncExisting();} return;}
  const nw=e.target.closest("[data-newitem]"); if(nw){endEdit(); $("fExist").innerHTML='<b>'+NM(F.who)+' · '+md(pickDay||$("fFrom").value)+'</b> — 새 일정 넣는 중'; return;}
  const g=e.target.closest("[data-go]"); if(g){selDay=g.dataset.go;linkForm(selDay);const d=parse(selDay);calY=d.getFullYear();calM=d.getMonth();render();goTab("today");$("cal").scrollIntoView({behavior:"smooth",block:"start"});return;}
+ const ch=e.target.closest("[data-char]"); if(ch) return openChar(ch.dataset.char);
  const x=e.target.closest("[data-del]"); if(x) return delItem(x.dataset.del);
  if(e.target.id==="pop") closePop();
 });
+// ===== 캐릭터 고르기 (관리자 비번 없이 각자) =====
+const CHARS=["🐰","🐻","🐱","🐶","🦊","🐼","🐨","🐯","🦁","🐸","🐧","🐥","🐹","🦄","🐳","🐢","🦉","🐝","🌻","🍀","🌈","⭐","☕","📚"];
+let CHW=null;
+function openChar(p){ CHW=p||CHW||PEOPLE[0]; drawChar(); $("pop").classList.add("show"); }
+function drawChar(){ const cur=EM(CHW);
+ $("sheet").innerHTML='<h3>🎭 캐릭터 고르기</h3><div class="hint" style="margin:0 0 6px">누구 캐릭터인가요?</div><div class="chips">'+
+  PEOPLE.map(p=>'<button type="button" class="chip'+(p===CHW?' on':'')+'" data-cw="'+esc(p)+'">'+esc(CH(p))+'</button>').join("")+'</div>'+
+  '<div class="chargrid">'+CHARS.map(c=>'<button type="button" data-cc="'+c+'"'+(c===cur?' class="on"':'')+'>'+c+'</button>').join("")+'</div>'+
+  '<div class="btns"><button id="charNone">캐릭터 없이 이름만</button><button id="closeBtn">닫기</button></div>';
+ $("closeBtn").onclick=closePop; $("charNone").onclick=()=>saveChar("");
+ $("sheet").querySelectorAll("[data-cw]").forEach(b=>b.onclick=()=>{CHW=b.dataset.cw; drawChar();});
+ $("sheet").querySelectorAll("[data-cc]").forEach(b=>b.onclick=()=>saveChar(b.dataset.cc)); }
+async function saveChar(c){ const who=CHW;
+ try{ await mutate(db=>{ const o=db.people.find(x=>x.name===who); if(o){ if(c) o.emoji=c; else delete o.emoji; } }); closePop(); toast(c?NM(who)+" 캐릭터: "+c:NM(who)+" 캐릭터를 뺐습니다"); }
+ catch(e){ toast("저장 안 됨: "+e.message); } }
 function openItem(id,s){
  const it=DB.items.find(x=>x.id===id); if(!it) return;
  const rep=it.rep&&it.rep.length;
@@ -901,6 +924,7 @@ async function boot(){
  $("addThisDay").onclick=()=>{ if(!selDay) return; if(F.multi) setMulti(false); linkForm(selDay); goTab("add"); goSub("form"); window.scrollTo(0,0); };
  $("pwGo").onclick=async()=>{ const pw=$("pwIn").value; if(!pw) return; await usePw(pw,true); $("pwIn").value=""; load(); };
  $("pwIn").addEventListener("keydown",e=>{if(e.key==="Enter") $("pwGo").click();});
+ $("charBtn").onclick=e=>{e.preventDefault(); openChar();};
  $("wMake").onclick=makeBoard; hourOpts("wDS",540); hourOpts("wDE",1080);
  $("cfgSave").onclick=async()=>{ const ds=+$("cDS").value, de=+$("cDE").value, mn=+$("cMin").value; if(de<=ds) return toast("근무시간을 확인하세요");
   try{await mutate(db=>{db.cfg={ds,de,min:mn}}); toast("근무 기준을 저장했습니다")}catch(e){toast("저장 안 됨: "+e.message)} };
