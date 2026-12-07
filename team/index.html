@@ -200,9 +200,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 
 <!-- ④ 설정 -->
 <div class="tab ppl" data-tab="set">
- <section class="card" id="admBox" style="display:none"><h2>🔒 설정은 관리자만 바꿀 수 있어요</h2>
-  <p class="hint" style="margin:0 0 8px">관리자 비밀번호를 넣어 주세요. (일정 보기·넣기는 비밀번호 없이 됩니다)</p>
-  <div class="row"><input type="password" id="admIn" placeholder="관리자 비밀번호"><button type="button" class="chip on" id="admGo">열기</button></div></section>
+ <section class="card" id="admBox" style="display:none"></section>
  <div id="setBody">
  <section class="card"><h2>팀 이름·근무 기준</h2>
   <div class="prow"><b class="sl">팀 이름</b><input type="text" id="teamName"><button type="button" class="chip" id="teamSave">저장</button></div>
@@ -830,15 +828,29 @@ function updWarn(){ const box=$("fWarn"); const its=formItems(); const w=its?gap
 
 // ===== 탭 =====
 let TAB="today";
-function goTab(t){ TAB=t; document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.tab===t)); document.querySelectorAll("[data-go-tab]").forEach(b=>b.classList.toggle("on",b.dataset.goTab===t)); admGate(); }
+function goTab(t){ TAB=t; document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.tab===t)); document.querySelectorAll("[data-go-tab]").forEach(b=>b.classList.toggle("on",b.dataset.goTab===t)); if(t!=="set") ADM_UNLOCK=false; admGate(); }
 // ===== 관리자 잠금 (설정 탭) =====
 async function sha(t){ const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("teamadmin:"+BIN+":"+t)); return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
-function admOK(){ if(!DB||!DB.adminH) return true; try{return localStorage.getItem(LS("adm"))===DB.adminH}catch(e){return false} }
-function admGate(){ const ok=admOK(); if($("admBox")){ $("admBox").style.display=ok?"none":"block"; $("setBody").style.display=ok?"block":"none"; }
- const sb=document.querySelector('[data-go-tab="set"]'); const show=ok||ADMQ; if(sb) sb.style.display=show?"":"none";
- if(!show&&TAB==="set") goTab("today"); }
-async function admTry(){ const v=$("admIn").value; if(!v) return; const h=await sha(v); $("admIn").value="";
- if(DB.adminH&&h===DB.adminH){ try{localStorage.setItem(LS("adm"),h)}catch(e){} admGate(); renderSec(); toast("관리자 확인됐습니다"); } else toast("관리자 비밀번호가 맞지 않습니다"); }
+let ADM_UNLOCK=false, ADM_MODE="";
+try{localStorage.removeItem(LS("adm"))}catch(e){}
+function admOK(){ return ADM_UNLOCK; }
+function admGate(){ if(!$("admBox")) return;
+ const mode=ADM_UNLOCK?"open":(DB&&DB.adminH?"lock":"setup");
+ if(mode!==ADM_MODE){ ADM_MODE=mode;
+  $("admBox").innerHTML= mode==="setup"
+   ?'<h2>🔑 관리자 비밀번호 정하기</h2><p class="hint" style="margin:0 0 8px">설정은 관리자만 바꿀 수 있게, 처음 한 번 관리자 비밀번호를 정해 주세요. 앞으로 설정을 누를 때마다 이 비밀번호를 물어봅니다. (일정 보기·넣기는 비밀번호 없이 됩니다)</p><div class="row"><input type="password" id="admIn" placeholder="관리자 비밀번호 (4글자 이상)"><button type="button" class="chip on" id="admGo">정하기</button></div>'
+   :'<h2>🔒 관리자 비밀번호</h2><p class="hint" style="margin:0 0 8px">설정은 관리자만 바꿀 수 있어요. (일정 보기·넣기는 비밀번호 없이 됩니다)</p><div class="row"><input type="password" id="admIn" placeholder="관리자 비밀번호"><button type="button" class="chip on" id="admGo">열기</button></div>';
+  if(mode!=="open"){ $("admGo").onclick=admTry; $("admIn").addEventListener("keydown",e=>{if(e.key==="Enter") admTry();}); }
+ }
+ $("admBox").style.display=mode==="open"?"none":"block"; $("setBody").style.display=mode==="open"?"block":"none"; }
+async function admTry(){ const v=$("admIn").value; if(!v) return; const h=await sha(v);
+ if(!DB.adminH){ if(v.length<4) return toast("4글자 이상 넣으세요");
+  if(!confirm("관리자 비밀번호를 정할까요?\n잊으면 설정 화면을 열 수 없습니다.")) return;
+  try{ await mutate(db=>{ if(!db.adminH) db.adminH=h; }); }catch(e){ return toast("저장 안 됨: "+e.message); }
+  if(DB.adminH!==h) { ADM_MODE=""; admGate(); return toast("다른 사람이 먼저 비밀번호를 정했습니다"); }
+  ADM_UNLOCK=true; admGate(); renderSec(); return toast("관리자 비밀번호를 정했습니다"); }
+ $("admIn").value="";
+ if(h===DB.adminH){ ADM_UNLOCK=true; admGate(); renderSec(); toast("관리자 확인됐습니다"); } else toast("관리자 비밀번호가 맞지 않습니다"); }
 function goSub(v){ document.querySelectorAll("[data-sub]").forEach(b=>b.classList.toggle("on",b.dataset.sub===v)); document.querySelectorAll("[data-subp]").forEach(x=>x.style.display=x.dataset.subp===v?"block":"none"); if(v==="form") updWarn(); }
 function showApp(){ $("welcome").style.display="none"; $("pwBox").style.display="none"; $("app").style.display="block"; $("tabbar").style.display="flex"; }
 
@@ -889,7 +901,6 @@ async function boot(){
  $("addThisDay").onclick=()=>{ if(!selDay) return; if(F.multi) setMulti(false); linkForm(selDay); goTab("add"); goSub("form"); window.scrollTo(0,0); };
  $("pwGo").onclick=async()=>{ const pw=$("pwIn").value; if(!pw) return; await usePw(pw,true); $("pwIn").value=""; load(); };
  $("pwIn").addEventListener("keydown",e=>{if(e.key==="Enter") $("pwGo").click();});
- $("admGo").onclick=admTry; $("admIn").addEventListener("keydown",e=>{if(e.key==="Enter") admTry();});
  $("wMake").onclick=makeBoard; hourOpts("wDS",540); hourOpts("wDE",1080);
  $("cfgSave").onclick=async()=>{ const ds=+$("cDS").value, de=+$("cDE").value, mn=+$("cMin").value; if(de<=ds) return toast("근무시간을 확인하세요");
   try{await mutate(db=>{db.cfg={ds,de,min:mn}}); toast("근무 기준을 저장했습니다")}catch(e){toast("저장 안 됨: "+e.message)} };
@@ -900,7 +911,7 @@ async function boot(){
    try{ const db=await getRemote(); await usePw(pw,true); await putRemote(db); ENC=true; DB=db; renderSec(); toast("암호를 걸었습니다. 새 초대 링크를 보내세요"); }catch(e2){ KEY=null; toast("실패: "+e2.message); } }
    if(e.target.id==="admSet"){ const v=$("admNew").value; if(v.length<4) return toast("4글자 이상 넣으세요");
    if(!confirm("관리자 비밀번호를 "+(DB.adminH?"바꿀":"정할")+"까요?\n잊으면 설정 화면을 열 수 없습니다.")) return;
-   const h=await sha(v); try{ await mutate(db=>{db.adminH=h}); try{localStorage.setItem(LS("adm"),h)}catch(e2){} renderSec(); toast("관리자 비밀번호를 정했습니다"); }catch(e2){ toast("저장 안 됨: "+e2.message); } }
+   const h=await sha(v); try{ await mutate(db=>{db.adminH=h}); renderSec(); toast("관리자 비밀번호를 정했습니다"); }catch(e2){ toast("저장 안 됨: "+e2.message); } }
  if(e.target.id==="restoreBtn"){ let c=null; try{c=JSON.parse(localStorage.getItem(LS())||"null")}catch(e2){}
    if(!c||!c.items) return toast("이 기기에 저장본이 없습니다");
    if(!confirm("이 기기에 남은 내용(일정 "+c.items.length+"건)으로 저장소를 덮어쓸까요?")) return;
