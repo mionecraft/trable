@@ -93,16 +93,16 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 .pk.on{background:var(--navy);border-color:var(--navy);color:#fff}.pk.dis{opacity:.3;cursor:default}
 .pk.has::after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:#f08c00}
 .pk.hol{color:var(--red)}
-.tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:2px solid var(--navy);z-index:40;padding-bottom:env(safe-area-inset-bottom)}
-.tabbar button{flex:1;border:0;background:#fff;padding:7px 0 8px;font-size:18px;cursor:pointer;color:var(--mut)}
-.tabbar button b{display:block;font-size:12px;margin-top:1px}
-.tabbar button.on{color:var(--navy);background:#e6f0fb}
+.tabbar{position:sticky;top:0;z-index:40;display:flex;gap:6px;padding:6px 0 8px;margin:0 0 6px;background:var(--bg)}
+.tabbar button{flex:1;border:2px solid var(--navy);border-radius:12px;background:#fff;padding:9px 2px;font-size:15px;font-weight:900;cursor:pointer;color:var(--navy);box-shadow:3px 3px 0 #c9d8ee;font-family:inherit}
+.tabbar button b{font-weight:900;margin-left:3px}
+.tabbar button.on{background:var(--navy);color:#fff;box-shadow:none}
 .tab{display:none}.tab.on{display:block}
 .seg2{display:flex;gap:6px;margin-bottom:10px}.seg2 .chip{flex:1;font-size:15px;padding:9px}
 .gapw{display:none;background:var(--redbg);border:2px solid var(--red);border-radius:12px;padding:8px 10px;font-size:14px;color:#8a1216}
 .gapw.show{display:block}.gapw b{color:#c4282d}
 .sl{width:64px;font-size:13px;flex-shrink:0}
-.wrap{padding-bottom:90px}
+.wrap{padding-bottom:40px}
 .cal{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .cal .wh{text-align:center;font-size:12px;font-weight:800;color:var(--mut)}
 .cell{min-height:74px;border:2px solid var(--line);border-radius:10px;padding:3px;cursor:pointer;background:#fff;display:flex;flex-direction:column;gap:2px;overflow:hidden}
@@ -126,6 +126,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 <body>
 <div class="wrap">
 <header><h1 id="teamTitle">팀 일정보드</h1><div class="sync" id="sync">불러오는 중…</div></header>
+<nav class="tabbar" id="tabbar" style="display:none"><button data-go-tab="today">📅<b>오늘·달력</b></button><button data-go-tab="add">✏<b>일정 넣기</b></button><button data-go-tab="set">⚙<b>설정</b></button></nav>
 
 <!-- 처음 온 사람: 우리 팀 보드 만들기 -->
 <section class="card" id="welcome" style="display:none">
@@ -199,6 +200,10 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 
 <!-- ④ 설정 -->
 <div class="tab ppl" data-tab="set">
+ <section class="card" id="admBox" style="display:none"><h2>🔒 설정은 관리자만 바꿀 수 있어요</h2>
+  <p class="hint" style="margin:0 0 8px">관리자 비밀번호를 넣어 주세요. (일정 보기·넣기는 비밀번호 없이 됩니다)</p>
+  <div class="row"><input type="password" id="admIn" placeholder="관리자 비밀번호"><button type="button" class="chip on" id="admGo">열기</button></div></section>
+ <div id="setBody">
  <section class="card"><h2>팀 이름·근무 기준</h2>
   <div class="prow"><b class="sl">팀 이름</b><input type="text" id="teamName"><button type="button" class="chip" id="teamSave">저장</button></div>
   <div class="prow"><b class="sl">근무시간</b><select id="cDS"></select> ~ <select id="cDE"></select></div>
@@ -213,10 +218,10 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
  </section>
  <section class="card"><h2>팀원 초대·보안</h2><div id="secBox"></div></section>
  <p class="hint" style="text-align:center">막대를 누르면 수정·그날만 지우기 · 30초마다 자동 새로고침 · <a href="https://mionecraft.github.io/trable/board/" style="color:inherit">새 팀 보드 만들기</a></p>
+ </div>
 </div>
 </div>
 </div>
-<nav class="tabbar" id="tabbar" style="display:none"><button data-go-tab="today">📅<b>오늘·달력</b></button><button data-go-tab="add">✏<b>일정 넣기</b></button><button data-go-tab="set">⚙<b>설정</b></button></nav>
 
 <div class="pop" id="pop"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
@@ -362,7 +367,7 @@ function dayHTML(s,isToday){
  PEOPLE.forEach(p=>h+=laneHTML(p,info,s));
  return h+covHTML(info)+axisHTML()+'</div>';
 }
-function render(){
+function render(){ admGate();
  const now=new Date(), today=ymd(now), mins=now.getHours()*60+now.getMinutes();
  $("sync").innerHTML=online?'<span class="dot"></span>같이 보는 중 · '+pad(now.getHours())+":"+pad(now.getMinutes())+' 갱신':'<span class="dot bad"></span><b style="color:#e5484d">저장소 연결 안 됨</b><br>(이 PC 인터넷 차단?) 마지막 저장본 표시';
  // 오늘
@@ -824,7 +829,13 @@ function updWarn(){ const box=$("fWarn"); const its=formItems(); const w=its?gap
 
 // ===== 탭 =====
 let TAB="today";
-function goTab(t){ TAB=t; document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.tab===t)); document.querySelectorAll("[data-go-tab]").forEach(b=>b.classList.toggle("on",b.dataset.goTab===t)); }
+function goTab(t){ TAB=t; document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.tab===t)); document.querySelectorAll("[data-go-tab]").forEach(b=>b.classList.toggle("on",b.dataset.goTab===t)); admGate(); }
+// ===== 관리자 잠금 (설정 탭) =====
+async function sha(t){ const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("teamadmin:"+BIN+":"+t)); return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+function admOK(){ if(!DB||!DB.adminH) return true; try{return localStorage.getItem(LS("adm"))===DB.adminH}catch(e){return false} }
+function admGate(){ const ok=admOK(); if($("admBox")){ $("admBox").style.display=ok?"none":"block"; $("setBody").style.display=ok?"block":"none"; } }
+async function admTry(){ const v=$("admIn").value; if(!v) return; const h=await sha(v); $("admIn").value="";
+ if(DB.adminH&&h===DB.adminH){ try{localStorage.setItem(LS("adm"),h)}catch(e){} admGate(); renderSec(); toast("관리자 확인됐습니다"); } else toast("관리자 비밀번호가 맞지 않습니다"); }
 function goSub(v){ document.querySelectorAll("[data-sub]").forEach(b=>b.classList.toggle("on",b.dataset.sub===v)); document.querySelectorAll("[data-subp]").forEach(x=>x.style.display=x.dataset.subp===v?"block":"none"); if(v==="form") updWarn(); }
 function showApp(){ $("welcome").style.display="none"; $("pwBox").style.display="none"; $("app").style.display="block"; $("tabbar").style.display="flex"; }
 
@@ -873,6 +884,7 @@ async function boot(){
  $("addThisDay").onclick=()=>{ if(!selDay) return; if(F.multi) setMulti(false); linkForm(selDay); goTab("add"); goSub("form"); window.scrollTo(0,0); };
  $("pwGo").onclick=async()=>{ const pw=$("pwIn").value; if(!pw) return; await usePw(pw,true); $("pwIn").value=""; load(); };
  $("pwIn").addEventListener("keydown",e=>{if(e.key==="Enter") $("pwGo").click();});
+ $("admGo").onclick=admTry; $("admIn").addEventListener("keydown",e=>{if(e.key==="Enter") admTry();});
  $("wMake").onclick=makeBoard; hourOpts("wDS",540); hourOpts("wDE",1080);
  $("cfgSave").onclick=async()=>{ const ds=+$("cDS").value, de=+$("cDE").value, mn=+$("cMin").value; if(de<=ds) return toast("근무시간을 확인하세요");
   try{await mutate(db=>{db.cfg={ds,de,min:mn}}); toast("근무 기준을 저장했습니다")}catch(e){toast("저장 안 됨: "+e.message)} };
