@@ -231,6 +231,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 // 우리 팀(/team/ 주소)은 원래 쓰던 칸, 공개용(/board/)은 팀마다 새 칸(?b=칸번호)
 const OUR_BIN="9e4cd48123e5dd28804d";
 const QS=new URLSearchParams(location.search);
+const ADMQ=/(^|[#&])admin\b/.test(location.hash);
 let BIN=QS.get("b")||(/\/team\/?(index\.html)?$/.test(location.pathname)?OUR_BIN:null);
 let API=BIN?"https://api.npoint.io/"+BIN:null;
 const LS=k=>"teamboard"+(BIN===OUR_BIN?"":"_"+BIN)+(k?"_"+k:"");
@@ -833,7 +834,9 @@ function goTab(t){ TAB=t; document.querySelectorAll(".tab").forEach(x=>x.classLi
 // ===== 관리자 잠금 (설정 탭) =====
 async function sha(t){ const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("teamadmin:"+BIN+":"+t)); return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 function admOK(){ if(!DB||!DB.adminH) return true; try{return localStorage.getItem(LS("adm"))===DB.adminH}catch(e){return false} }
-function admGate(){ const ok=admOK(); if($("admBox")){ $("admBox").style.display=ok?"none":"block"; $("setBody").style.display=ok?"block":"none"; } }
+function admGate(){ const ok=admOK(); if($("admBox")){ $("admBox").style.display=ok?"none":"block"; $("setBody").style.display=ok?"block":"none"; }
+ const sb=document.querySelector('[data-go-tab="set"]'); const show=ok||ADMQ; if(sb) sb.style.display=show?"":"none";
+ if(!show&&TAB==="set") goTab("today"); }
 async function admTry(){ const v=$("admIn").value; if(!v) return; const h=await sha(v); $("admIn").value="";
  if(DB.adminH&&h===DB.adminH){ try{localStorage.setItem(LS("adm"),h)}catch(e){} admGate(); renderSec(); toast("관리자 확인됐습니다"); } else toast("관리자 비밀번호가 맞지 않습니다"); }
 function goSub(v){ document.querySelectorAll("[data-sub]").forEach(b=>b.classList.toggle("on",b.dataset.sub===v)); document.querySelectorAll("[data-subp]").forEach(x=>x.style.display=x.dataset.subp===v?"block":"none"); if(v==="form") updWarn(); }
@@ -850,6 +853,8 @@ function renderSec(){
   '<div class="row"><input type="text" id="invLink" readonly value="'+esc(link)+'"><button type="button" class="chip" id="invCopy">복사</button></div>';
  h+=ENC?'<p class="hint">🔒 이 보드는 팀 암호로 잠겨(암호화) 있습니다. 링크만으로는 내용을 볼 수 없습니다.</p>'
   :'<p class="hint" style="color:#c4282d">⚠ 이 보드는 암호가 없습니다. 저장소 주소를 아는 사람은 일정을 볼 수 있습니다.</p><div class="row"><input type="text" id="setPw" placeholder="새 팀 암호 (4글자 이상)"><button type="button" class="chip" id="setPwBtn">암호 걸기</button></div><p class="hint">암호를 걸면 팀원 모두 새 초대 링크로 다시 열어야 합니다.</p>';
+ h+=DB.adminH?'<p class="hint" style="margin-top:12px">🔑 설정은 관리자 비밀번호로 잠겨 있습니다. 바꾸려면 새 비밀번호를 넣으세요.</p><div class="row"><input type="password" id="admNew" placeholder="새 관리자 비밀번호 (4글자 이상)"><button type="button" class="chip" id="admSet">바꾸기</button></div>'
+  :'<p class="hint" style="margin-top:12px;color:#c4282d">🔑 관리자 비밀번호가 없습니다. 정하면 이 설정 화면은 비밀번호를 아는 사람만 열 수 있습니다(일정 보기·넣기는 그대로).</p><div class="row"><input type="password" id="admNew" placeholder="관리자 비밀번호 (4글자 이상)"><button type="button" class="chip" id="admSet">정하기</button></div>';
  h+='<p class="hint">이 기기 저장본: 저장소가 깨지거나 누가 지워도 아래 버튼으로 이 기기에 남은 마지막 내용을 되살릴 수 있습니다.</p><button type="button" class="chip" id="restoreBtn">이 기기 저장본으로 되살리기</button>';
  $("secBox").innerHTML=h;
 }
@@ -893,7 +898,10 @@ async function boot(){
   if(e.target.id==="setPwBtn"){ const pw=$("setPw").value.trim(); if(pw.length<4) return toast("4글자 이상 넣으세요");
    if(!confirm("팀 암호를 걸까요?\n암호를 잊으면 아무도 되찾을 수 없습니다. 팀원 모두 새 초대 링크로 다시 열어야 합니다.")) return;
    try{ const db=await getRemote(); await usePw(pw,true); await putRemote(db); ENC=true; DB=db; renderSec(); toast("암호를 걸었습니다. 새 초대 링크를 보내세요"); }catch(e2){ KEY=null; toast("실패: "+e2.message); } }
-  if(e.target.id==="restoreBtn"){ let c=null; try{c=JSON.parse(localStorage.getItem(LS())||"null")}catch(e2){}
+   if(e.target.id==="admSet"){ const v=$("admNew").value; if(v.length<4) return toast("4글자 이상 넣으세요");
+   if(!confirm("관리자 비밀번호를 "+(DB.adminH?"바꿀":"정할")+"까요?\n잊으면 설정 화면을 열 수 없습니다.")) return;
+   const h=await sha(v); try{ await mutate(db=>{db.adminH=h}); try{localStorage.setItem(LS("adm"),h)}catch(e2){} renderSec(); toast("관리자 비밀번호를 정했습니다"); }catch(e2){ toast("저장 안 됨: "+e2.message); } }
+ if(e.target.id==="restoreBtn"){ let c=null; try{c=JSON.parse(localStorage.getItem(LS())||"null")}catch(e2){}
    if(!c||!c.items) return toast("이 기기에 저장본이 없습니다");
    if(!confirm("이 기기에 남은 내용(일정 "+c.items.length+"건)으로 저장소를 덮어쓸까요?")) return;
    try{ await putRemote(c); toast("되살렸습니다"); load(); }catch(e2){ toast("실패: "+e2.message); } }
