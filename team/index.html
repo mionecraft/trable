@@ -54,7 +54,7 @@ svg.chs{vertical-align:middle;display:inline-block}.mini svg.chs{vertical-align:
 .dhead .badge{font-size:12px;font-weight:800;padding:2px 8px;border-radius:20px}
 .badge.zero{background:#7a0f14;color:#fff}.badge.one{background:var(--red);color:#fff}.badge.ok{background:var(--okbg);color:#1b7a50}
 .lane{display:flex;align-items:center;gap:6px;height:24px;margin:3px 0}
-.lane .nm{width:46px;font-size:12px;font-weight:700;flex-shrink:0;text-align:right}
+.lane .nm{width:58px;font-size:12px;font-weight:700;flex-shrink:0;text-align:right;white-space:nowrap;overflow:hidden}
 .bar{position:relative;flex:1;height:22px;background:#f6f9fc;border-radius:6px;border:1px solid var(--line);overflow:hidden}
 .bar .tick{position:absolute;top:0;bottom:0;width:1px;background:#e3eaf3}
 .blk{position:absolute;top:1px;bottom:1px;border-radius:5px;font-size:11px;font-weight:800;color:#fff;
@@ -243,7 +243,7 @@ let BIN=QS.get("b")||(/\/team\/?(index\.html)?$/.test(location.pathname)?OUR_BIN
 let API=BIN?"https://api.npoint.io/"+BIN:null;
 const LS=k=>"teamboard"+(BIN===OUR_BIN?"":"_"+BIN)+(k?"_"+k:"");
 // 팀원·팀 이름은 저장소(DB.people, DB.team)에 둠 → 앱 안에서 바꾸기·추가
-const DEF_TEAM="독서지원팀";
+const DEF_TEAM=/\/team\/?(index\.html)?$/.test(location.pathname)?"독서지원팀":"우리 팀";
 const DEF_PEOPLE=[{id:"p1",name:"전선숙",label:"팀장님"},{id:"p2",name:"박지숙"},{id:"p3",name:"이은우"},{id:"p4",name:"손가인"}];
 let PPL=DEF_PEOPLE.map(o=>({...o})), PEOPLE=PPL.map(p=>p.name), pplSig="", TEAM=DEF_TEAM;
 const NM=p=>{const o=PPL.find(x=>x.name===p);return (o&&o.label)?o.label:p};
@@ -253,6 +253,7 @@ function charHTML(c,px){ if(!c) return ""; const d=CHSVG[c.replace(/^c:/,"")];
  if(c.startsWith("c:")&&d) return '<svg class="chs" viewBox="0 0 100 100" width="'+px+'" height="'+px+'" aria-label="'+d[0]+'"><circle cx="50" cy="50" r="50" fill="'+d[1]+'"/><g transform="translate('+d[2]+','+d[3]+')">'+d[4]+'</g></svg>';
  return '<span style="font-size:'+Math.round(px*.8)+'px">'+esc(c)+'</span>'; }
 const charName=c=>c&&c.startsWith("c:")&&CHSVG[c.slice(2)]?CHSVG[c.slice(2)][0]:c;
+const SN=p=>{const o=PPL.find(x=>x.name===p);return (o&&o.label)?o.label:(p.length===3?p.slice(1):p)};
 const CHH=(p,px)=>(EM(p)?charHTML(EM(p),px)+" ":"")+esc(NM(p));
 function setPeople(db){
  PPL=(db&&Array.isArray(db.people)&&db.people.length)?db.people:DEF_PEOPLE.map(o=>({...o}));
@@ -350,7 +351,7 @@ async function mutate(fn){
 const $=id=>document.getElementById(id);
 const pct=m=>((m-DS)/(DE-DS)*100);
 function laneHTML(p,info,s){
- let h='<div class="lane"><div class="nm">'+CHH(p,16)+'</div><div class="bar">'+ticks();
+ let h='<div class="lane"><div class="nm">'+(EM(p)?charHTML(EM(p),15)+' ':'')+esc(SN(p))+'</div><div class="bar">'+ticks();
  info.away[p].forEach(x=>{
   const it=x.it, full=(x.a===DS&&x.b===DE);
   const w=pct(x.b)-pct(x.a);
