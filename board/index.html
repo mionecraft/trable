@@ -93,16 +93,16 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 .pk.on{background:var(--navy);border-color:var(--navy);color:#fff}.pk.dis{opacity:.3;cursor:default}
 .pk.has::after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:#f08c00}
 .pk.hol{color:var(--red)}
-.tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:2px solid var(--navy);z-index:40;padding-bottom:env(safe-area-inset-bottom)}
-.tabbar button{flex:1;border:0;background:#fff;padding:7px 0 8px;font-size:18px;cursor:pointer;color:var(--mut)}
-.tabbar button b{display:block;font-size:12px;margin-top:1px}
-.tabbar button.on{color:var(--navy);background:#e6f0fb}
+.tabbar{position:sticky;top:0;z-index:40;display:flex;gap:6px;padding:6px 0 8px;margin:0 0 6px;background:var(--bg)}
+.tabbar button{flex:1;border:2px solid var(--navy);border-radius:12px;background:#fff;padding:9px 2px;font-size:15px;font-weight:900;cursor:pointer;color:var(--navy);box-shadow:3px 3px 0 #c9d8ee;font-family:inherit}
+.tabbar button b{font-weight:900;margin-left:3px}
+.tabbar button.on{background:var(--navy);color:#fff;box-shadow:none}
 .tab{display:none}.tab.on{display:block}
 .seg2{display:flex;gap:6px;margin-bottom:10px}.seg2 .chip{flex:1;font-size:15px;padding:9px}
 .gapw{display:none;background:var(--redbg);border:2px solid var(--red);border-radius:12px;padding:8px 10px;font-size:14px;color:#8a1216}
 .gapw.show{display:block}.gapw b{color:#c4282d}
 .sl{width:64px;font-size:13px;flex-shrink:0}
-.wrap{padding-bottom:90px}
+.wrap{padding-bottom:40px}
 .cal{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .cal .wh{text-align:center;font-size:12px;font-weight:800;color:var(--mut)}
 .cell{min-height:74px;border:2px solid var(--line);border-radius:10px;padding:3px;cursor:pointer;background:#fff;display:flex;flex-direction:column;gap:2px;overflow:hidden}
@@ -111,8 +111,9 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 .cell.zero{background:#ffc9c9;border-color:#7a0f14}.cell.one{background:var(--redbg);border-color:var(--red)}
 .cell.sel{outline:3px solid var(--navy);outline-offset:-1px}.cell.today .n{background:var(--navy);color:#fff;border-radius:6px;padding:0 5px;align-self:flex-start}
 .cell.empty{border:0;background:transparent;cursor:default}
-.mini{font-size:10.5px;font-weight:800;color:#fff;border-radius:4px;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:15px}
+.mini{font-size:10.5px;font-weight:800;color:#fff;border-radius:4px;padding:1px 3px;white-space:normal;word-break:keep-all;line-height:14px}
 .cell .hn{font-size:10px;color:var(--red);font-weight:700}
+.mini .mt{display:block;font-size:9.5px;font-weight:700;white-space:normal;line-height:12px;letter-spacing:-.4px;opacity:.95}
 .legend{font-size:12px;color:var(--mut);margin:8px 2px 4px}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 6px}
 .legend .lz{background:#7a0f14}.legend .lo{background:var(--red)}
 #days .day{border-top:0;margin-top:8px}
@@ -125,6 +126,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 <body>
 <div class="wrap">
 <header><h1 id="teamTitle">팀 일정보드</h1><div class="sync" id="sync">불러오는 중…</div></header>
+<nav class="tabbar" id="tabbar" style="display:none"><button data-go-tab="today">📅<b>오늘·달력</b></button><button data-go-tab="add">✏<b>일정 넣기</b></button><button data-go-tab="set">⚙<b>설정</b></button></nav>
 
 <!-- 처음 온 사람: 우리 팀 보드 만들기 -->
 <section class="card" id="welcome" style="display:none">
@@ -198,6 +200,10 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 
 <!-- ④ 설정 -->
 <div class="tab ppl" data-tab="set">
+ <section class="card" id="admBox" style="display:none"><h2>🔒 설정은 관리자만 바꿀 수 있어요</h2>
+  <p class="hint" style="margin:0 0 8px">관리자 비밀번호를 넣어 주세요. (일정 보기·넣기는 비밀번호 없이 됩니다)</p>
+  <div class="row"><input type="password" id="admIn" placeholder="관리자 비밀번호"><button type="button" class="chip on" id="admGo">열기</button></div></section>
+ <div id="setBody">
  <section class="card"><h2>팀 이름·근무 기준</h2>
   <div class="prow"><b class="sl">팀 이름</b><input type="text" id="teamName"><button type="button" class="chip" id="teamSave">저장</button></div>
   <div class="prow"><b class="sl">근무시간</b><select id="cDS"></select> ~ <select id="cDE"></select></div>
@@ -212,10 +218,10 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
  </section>
  <section class="card"><h2>팀원 초대·보안</h2><div id="secBox"></div></section>
  <p class="hint" style="text-align:center">막대를 누르면 수정·그날만 지우기 · 30초마다 자동 새로고침 · <a href="https://mionecraft.github.io/trable/board/" style="color:inherit">새 팀 보드 만들기</a></p>
+ </div>
 </div>
 </div>
 </div>
-<nav class="tabbar" id="tabbar" style="display:none"><button data-go-tab="today">📅<b>오늘·달력</b></button><button data-go-tab="add">✏<b>일정 넣기</b></button><button data-go-tab="set">⚙<b>설정</b></button></nav>
 
 <div class="pop" id="pop"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
@@ -225,6 +231,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 // 우리 팀(/team/ 주소)은 원래 쓰던 칸, 공개용(/board/)은 팀마다 새 칸(?b=칸번호)
 const OUR_BIN="9e4cd48123e5dd28804d";
 const QS=new URLSearchParams(location.search);
+const ADMQ=/(^|[#&])admin\b/.test(location.hash);
 let BIN=QS.get("b")||(/\/team\/?(index\.html)?$/.test(location.pathname)?OUR_BIN:null);
 let API=BIN?"https://api.npoint.io/"+BIN:null;
 const LS=k=>"teamboard"+(BIN===OUR_BIN?"":"_"+BIN)+(k?"_"+k:"");
@@ -239,8 +246,8 @@ function setPeople(db){
  PEOPLE=PPL.map(p=>p.name); TEAM=(db&&db.team)||DEF_TEAM;
  const sig=JSON.stringify([TEAM,PPL,DS,DE,MIN]); if(sig!==pplSig){pplSig=sig; peopleChanged();}
 }
-const KINDS=["연가","반차","대체휴무","특별휴가","대휴·특휴","공가","병가","교육","출장","육아시간","외출","기타"];
-const COLOR={"연가":"#4c6ef5","반차":"#748ffc","대체휴무":"#7048e8","특별휴가":"#ae3ec9","대휴·특휴":"#9c36b5","공가":"#1098ad","병가":"#868e96","교육":"#f08c00","출장":"#e8590c","육아시간":"#2b8a3e","외출":"#0ca678","기타":"#495057"};
+const KINDS=["연가","반차","대체휴무","특별휴가","대휴·특휴","공가","병가","교육","출장","육아시간","외출","조퇴","기타"];
+const COLOR={"연가":"#4c6ef5","반차":"#748ffc","대체휴무":"#7048e8","특별휴가":"#ae3ec9","대휴·특휴":"#9c36b5","공가":"#1098ad","병가":"#868e96","교육":"#f08c00","출장":"#e8590c","육아시간":"#2b8a3e","외출":"#0ca678","조퇴":"#d6336c","기타":"#495057"};
 let DS=540, DE=1080, MIN=2; // 근무시간(분)·최소 인원 — 설정에서 바꿈
 const FULL=[[0,1440]]; // 종일
 // 평일 공휴일 (우주항공청 2027 월력요항 기준. 선거일·임시공휴일 생기면 추가)
@@ -361,7 +368,7 @@ function dayHTML(s,isToday){
  PEOPLE.forEach(p=>h+=laneHTML(p,info,s));
  return h+covHTML(info)+axisHTML()+'</div>';
 }
-function render(){
+function render(){ admGate();
  const now=new Date(), today=ymd(now), mins=now.getHours()*60+now.getMinutes();
  $("sync").innerHTML=online?'<span class="dot"></span>같이 보는 중 · '+pad(now.getHours())+":"+pad(now.getMinutes())+' 갱신':'<span class="dot bad"></span><b style="color:#e5484d">저장소 연결 안 됨</b><br>(이 PC 인터넷 차단?) 마지막 저장본 표시';
  // 오늘
@@ -405,7 +412,7 @@ function render(){
 
 // ===== 월별 달력 =====
 let calY=null, calM=null, selDay=null;
-const KS={"연가":"연가","반차":"반차","대체휴무":"대휴","특별휴가":"특휴","대휴·특휴":"대휴","공가":"공가","병가":"병가","교육":"교육","출장":"출장","육아시간":"육아","외출":"외출","기타":"기타"};
+const KS={"연가":"연가","반차":"반차","대체휴무":"대휴","특별휴가":"특휴","대휴·특휴":"대휴","공가":"공가","병가":"병가","교육":"교육","출장":"출장","육아시간":"육아","외출":"외출","조퇴":"조퇴","기타":"기타"};
 function renderCal(today){
  if(calY===null){const d=parse(today);calY=d.getFullYear();calM=d.getMonth();}
  if(!selDay) selDay=isWork(today)?today:null;
@@ -424,7 +431,13 @@ function renderCal(today){
   let chips="";
   PEOPLE.forEach(p=>{const a=info.away[p]; if(!a.length) return;
    const full=a.some(x=>x.a===DS&&x.b===DE);
-   chips+='<span class="mini" style="background:'+(COLOR[a[0].it.kind]||"#495057")+'">'+p+' '+(KS[a[0].it.kind]||a[0].it.kind)+'</span>';});
+   const sh=m=>m%60?hm(m):String(m/60);
+   // 자리 비는 시간을 합친 뒤, 근무시간 안에서 남는 '근무하는 시간'을 보여 줌
+   const off=a.filter(x=>x.b>x.a).map(x=>[x.a,x.b]).sort((x,y)=>x[0]-y[0]);
+   const mg=[]; off.forEach(r=>{const l=mg[mg.length-1]; if(l&&r[0]<=l[1]) l[1]=Math.max(l[1],r[1]); else mg.push(r.slice());});
+   const work=[]; let cur=DS; mg.forEach(r=>{ if(r[0]>cur) work.push([cur,r[0]]); cur=Math.max(cur,r[1]); }); if(cur<DE) work.push([cur,DE]);
+   const tm=(full||!work.length)?"":"근무 "+work.map(r=>sh(r[0])+"-"+sh(r[1])).join(", ");
+   chips+='<span class="mini" style="background:'+(COLOR[a[0].it.kind]||"#495057")+'">'+(p.length===3?p.slice(1):p)+' '+(KS[a[0].it.kind]||a[0].it.kind)+(tm?'<span class="mt">'+tm+'</span>':'')+'</span>';});
   cells.push({s,h:'<div class="cell'+(z?' zero':o?' one':'')+(s===today?' today':'')+(s===selDay?' sel':'')+'" data-day="'+s+'"><span class="n">'+d+'</span>'+chips+'</div>'});
  }
  // 다 지나간 주는 줄째로 뺌
@@ -666,9 +679,10 @@ const KIND_RULES=[
  [/육아\s*시간|육아/,"육아시간"],
  [/공가/,"공가"],[/병가/,"병가"],
  [/교육|연수|워크숍|워크샵/,"교육"],[/출장/,"출장"],
- [/외출|조퇴|지각|병원/,"외출"],
+ [/조퇴|일직/,"조퇴"],
+ [/외출|지각|병원/,"외출"],
  [/연가|휴가|연차|휴무|쉼|쉽니다|쉬어/,"연가"],
- [/기타|회의|행사/,"기타"]];
+ [/기타|유연\s*근무|회의|행사/,"기타"]];
 const WDS="(?:\\s*\\(\\s*[월화수목금토일]\\s*\\)|\\s*[월화수목금토일]요일)?";
 const MDS="(\\d{1,2})\\s*(?:[\\/.]|월)\\s*(\\d{1,2})\\s*일?";
 const SEP="\\s*(?:[~\\-–]|부터)\\s*";
@@ -751,7 +765,7 @@ function parseSeg(S,ctx,base,today){
    if(!d.from) warn.push("날짜 고르기");
    if(a.tw) warn.push(a.tw);
    if(!rg&&a.kind==="반차"){ rg=[[540,840]]; warn.push("오전·오후 확인"); }
-   if(!rg&&(a.kind==="육아시간"||a.kind==="외출")) warn.push("시간 확인");
+   if(!rg&&(a.kind==="육아시간"||a.kind==="외출"||a.kind==="조퇴")) warn.push("시간 확인");
    rg=rg||[[DS,DE]];
    if(d.from&&(d.to||d.from)<today) warn.push("지난 날짜");
    out.push({kind:a.kind||"",from:d.from,to:d.to||"",rep:rep.slice(),t1:rg[0][0],t2:rg[0][1],warn});
@@ -816,7 +830,15 @@ function updWarn(){ const box=$("fWarn"); const its=formItems(); const w=its?gap
 
 // ===== 탭 =====
 let TAB="today";
-function goTab(t){ TAB=t; document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.tab===t)); document.querySelectorAll("[data-go-tab]").forEach(b=>b.classList.toggle("on",b.dataset.goTab===t)); }
+function goTab(t){ TAB=t; document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.tab===t)); document.querySelectorAll("[data-go-tab]").forEach(b=>b.classList.toggle("on",b.dataset.goTab===t)); admGate(); }
+// ===== 관리자 잠금 (설정 탭) =====
+async function sha(t){ const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("teamadmin:"+BIN+":"+t)); return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+function admOK(){ if(!DB||!DB.adminH) return true; try{return localStorage.getItem(LS("adm"))===DB.adminH}catch(e){return false} }
+function admGate(){ const ok=admOK(); if($("admBox")){ $("admBox").style.display=ok?"none":"block"; $("setBody").style.display=ok?"block":"none"; }
+ const sb=document.querySelector('[data-go-tab="set"]'); const show=ok||ADMQ; if(sb) sb.style.display=show?"":"none";
+ if(!show&&TAB==="set") goTab("today"); }
+async function admTry(){ const v=$("admIn").value; if(!v) return; const h=await sha(v); $("admIn").value="";
+ if(DB.adminH&&h===DB.adminH){ try{localStorage.setItem(LS("adm"),h)}catch(e){} admGate(); renderSec(); toast("관리자 확인됐습니다"); } else toast("관리자 비밀번호가 맞지 않습니다"); }
 function goSub(v){ document.querySelectorAll("[data-sub]").forEach(b=>b.classList.toggle("on",b.dataset.sub===v)); document.querySelectorAll("[data-subp]").forEach(x=>x.style.display=x.dataset.subp===v?"block":"none"); if(v==="form") updWarn(); }
 function showApp(){ $("welcome").style.display="none"; $("pwBox").style.display="none"; $("app").style.display="block"; $("tabbar").style.display="flex"; }
 
@@ -831,6 +853,8 @@ function renderSec(){
   '<div class="row"><input type="text" id="invLink" readonly value="'+esc(link)+'"><button type="button" class="chip" id="invCopy">복사</button></div>';
  h+=ENC?'<p class="hint">🔒 이 보드는 팀 암호로 잠겨(암호화) 있습니다. 링크만으로는 내용을 볼 수 없습니다.</p>'
   :'<p class="hint" style="color:#c4282d">⚠ 이 보드는 암호가 없습니다. 저장소 주소를 아는 사람은 일정을 볼 수 있습니다.</p><div class="row"><input type="text" id="setPw" placeholder="새 팀 암호 (4글자 이상)"><button type="button" class="chip" id="setPwBtn">암호 걸기</button></div><p class="hint">암호를 걸면 팀원 모두 새 초대 링크로 다시 열어야 합니다.</p>';
+ h+=DB.adminH?'<p class="hint" style="margin-top:12px">🔑 설정은 관리자 비밀번호로 잠겨 있습니다. 바꾸려면 새 비밀번호를 넣으세요.</p><div class="row"><input type="password" id="admNew" placeholder="새 관리자 비밀번호 (4글자 이상)"><button type="button" class="chip" id="admSet">바꾸기</button></div>'
+  :'<p class="hint" style="margin-top:12px;color:#c4282d">🔑 관리자 비밀번호가 없습니다. 정하면 이 설정 화면은 비밀번호를 아는 사람만 열 수 있습니다(일정 보기·넣기는 그대로).</p><div class="row"><input type="password" id="admNew" placeholder="관리자 비밀번호 (4글자 이상)"><button type="button" class="chip" id="admSet">정하기</button></div>';
  h+='<p class="hint">이 기기 저장본: 저장소가 깨지거나 누가 지워도 아래 버튼으로 이 기기에 남은 마지막 내용을 되살릴 수 있습니다.</p><button type="button" class="chip" id="restoreBtn">이 기기 저장본으로 되살리기</button>';
  $("secBox").innerHTML=h;
 }
@@ -865,6 +889,7 @@ async function boot(){
  $("addThisDay").onclick=()=>{ if(!selDay) return; if(F.multi) setMulti(false); linkForm(selDay); goTab("add"); goSub("form"); window.scrollTo(0,0); };
  $("pwGo").onclick=async()=>{ const pw=$("pwIn").value; if(!pw) return; await usePw(pw,true); $("pwIn").value=""; load(); };
  $("pwIn").addEventListener("keydown",e=>{if(e.key==="Enter") $("pwGo").click();});
+ $("admGo").onclick=admTry; $("admIn").addEventListener("keydown",e=>{if(e.key==="Enter") admTry();});
  $("wMake").onclick=makeBoard; hourOpts("wDS",540); hourOpts("wDE",1080);
  $("cfgSave").onclick=async()=>{ const ds=+$("cDS").value, de=+$("cDE").value, mn=+$("cMin").value; if(de<=ds) return toast("근무시간을 확인하세요");
   try{await mutate(db=>{db.cfg={ds,de,min:mn}}); toast("근무 기준을 저장했습니다")}catch(e){toast("저장 안 됨: "+e.message)} };
@@ -873,7 +898,10 @@ async function boot(){
   if(e.target.id==="setPwBtn"){ const pw=$("setPw").value.trim(); if(pw.length<4) return toast("4글자 이상 넣으세요");
    if(!confirm("팀 암호를 걸까요?\n암호를 잊으면 아무도 되찾을 수 없습니다. 팀원 모두 새 초대 링크로 다시 열어야 합니다.")) return;
    try{ const db=await getRemote(); await usePw(pw,true); await putRemote(db); ENC=true; DB=db; renderSec(); toast("암호를 걸었습니다. 새 초대 링크를 보내세요"); }catch(e2){ KEY=null; toast("실패: "+e2.message); } }
-  if(e.target.id==="restoreBtn"){ let c=null; try{c=JSON.parse(localStorage.getItem(LS())||"null")}catch(e2){}
+   if(e.target.id==="admSet"){ const v=$("admNew").value; if(v.length<4) return toast("4글자 이상 넣으세요");
+   if(!confirm("관리자 비밀번호를 "+(DB.adminH?"바꿀":"정할")+"까요?\n잊으면 설정 화면을 열 수 없습니다.")) return;
+   const h=await sha(v); try{ await mutate(db=>{db.adminH=h}); try{localStorage.setItem(LS("adm"),h)}catch(e2){} renderSec(); toast("관리자 비밀번호를 정했습니다"); }catch(e2){ toast("저장 안 됨: "+e2.message); } }
+ if(e.target.id==="restoreBtn"){ let c=null; try{c=JSON.parse(localStorage.getItem(LS())||"null")}catch(e2){}
    if(!c||!c.items) return toast("이 기기에 저장본이 없습니다");
    if(!confirm("이 기기에 남은 내용(일정 "+c.items.length+"건)으로 저장소를 덮어쓸까요?")) return;
    try{ await putRemote(c); toast("되살렸습니다"); load(); }catch(e2){ toast("실패: "+e2.message); } }
