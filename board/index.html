@@ -224,7 +224,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
   <p class="hint">이름을 바꾸면 그 사람의 일정도 새 이름으로 같이 옮겨집니다. 쪽지에서는 성 뺀 이름(은우)·부를 이름(팀장님)도 알아봅니다.</p>
  </section>
  <section class="card"><h2>팀원 초대·보안</h2><div id="secBox"></div></section>
- <p class="hint" style="text-align:center">막대를 누르면 수정·그날만 지우기 · 30초마다 자동 새로고침 · <a href="https://mionecraft.github.io/trable/board/" style="color:inherit">새 팀 보드 만들기</a></p>
+ <p class="hint" style="text-align:center">막대를 누르면 수정·그날만 지우기 · 다른 사람이 저장하면 바로 반영 · <a href="https://mionecraft.github.io/trable/board/" style="color:inherit">새 팀 보드 만들기</a></p>
  </div>
 </div>
 </div>
@@ -239,8 +239,16 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 const OUR_BIN="9e4cd48123e5dd28804d";
 const QS=new URLSearchParams(location.search);
 const ADMQ=/(^|[#&])admin\b/.test(location.hash);
-let BIN=QS.get("b")||(/\/team\/?(index\.html)?$/.test(location.pathname)?OUR_BIN:null);
-let API=BIN?"https://api.npoint.io/"+BIN:null;
+// 새 팀은 파이어베이스(?f=문서번호), 예전에 만든 팀은 npoint(?b=칸번호) 그대로
+let MODE=QS.get("f")?"fb":"np";
+let BIN=QS.get("f")||QS.get("b")||(/\/team\/?(index\.html)?$/.test(location.pathname)?OUR_BIN:null);
+let API=(MODE==="np"&&BIN)?"https://api.npoint.io/"+BIN:null;
+const FB_CFG={apiKey:"AIzaSyDuTdWzrRFG4rT80IcC5S0GcHuyVzDRPQA",authDomain:"mione-teamboard.firebaseapp.com",projectId:"mione-teamboard",appId:"1:966352792443:web:4a48f03a230df5e70eebde"};
+const FB_V="10.12.0"; let FBX=null, FBVER=0;
+async function fb(){ if(FBX) return FBX;
+ const A=await import("https://www.gstatic.com/firebasejs/"+FB_V+"/firebase-app.js"), F=await import("https://www.gstatic.com/firebasejs/"+FB_V+"/firebase-firestore.js");
+ const db=F.getFirestore(A.initializeApp(FB_CFG)); FBX={F,db}; return FBX; }
+async function fbRef(){ const {F,db}=await fb(); return F.doc(db,"boards",BIN); }
 const LS=k=>"teamboard"+(BIN===OUR_BIN?"":"_"+BIN)+(k?"_"+k:"");
 // 팀원·팀 이름은 저장소(DB.people, DB.team)에 둠 → 앱 안에서 바꾸기·추가
 const DEF_TEAM=/\/team\/?(index\.html)?$/.test(location.pathname)?"독서지원팀":"우리 팀";
@@ -319,8 +327,21 @@ async function unseal(j){ if(!j||!j.enc){ENC=false; return (j&&j.items)?j:{items
  if(!KEY){const e=new Error("NEEDPW"); throw e;}
  try{ const [iv,ct]=j.enc.split(".").map(unb64); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv},KEY,ct))); }
  catch(e){ throw new Error("BADPW"); } }
-async function getRemote(){ const r=await fetch(API+"?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error("불러오기 실패"); return unseal(await r.json()); }
-async function putRemote(db){ const w=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(await seal(db))}); if(!w.ok) throw new Error("저장 실패"); }
+// 거의 같은 순간에 두 사람이 저장하면 한쪽이 거절됨 → 최신본을 다시 읽어 최대 6번 다시 저장
+async function fbRetry(job){ let last; for(let k=0;k<6;k++){ try{ return await job(); }catch(e){ last=e; if(!/permission|aborted|failed-precondition/i.test((e.code||"")+" "+e.message)) throw e; await new Promise(r=>setTimeout(r,150+Math.random()*350*(k+1))); } } throw last; }
+async function getRemote(){
+ if(MODE==="fb"){ const {F}=await fb(); const snap=await F.getDocFromServer(await fbRef()); if(!snap.exists()) throw new Error("보드를 찾을 수 없음"); const d=snap.data(); FBVER=d.ver; return unseal(JSON.parse(d.data)); }
+ const r=await fetch(API+"?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error("불러오기 실패"); return unseal(await r.json()); }
+async function putRemote(db){
+ if(MODE==="fb"){ const {F,db:fdb}=await fb(); const ref=await fbRef(); const data=JSON.stringify(await seal(db));
+  FBVER=await fbRetry(()=>F.runTransaction(fdb,async tx=>{ const s=await tx.get(ref); if(s.exists()){ const v=s.data().ver+1; tx.update(ref,{data,ver:v,t:Date.now()}); return v; } tx.set(ref,{data,ver:1,t:Date.now()}); return 1; })); return; }
+ const w=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(await seal(db))}); if(!w.ok) throw new Error("저장 실패"); }
+// 파이어베이스: 누가 저장하면 바로 알려 줌 (30초마다 새로 받지 않음)
+let FBUNSUB=null;
+async function fbWatch(){ if(MODE!=="fb"||FBUNSUB) return; const {F}=await fb(); const ref=await fbRef();
+ FBUNSUB=F.onSnapshot(ref,async snap=>{ if(!snap.exists()||snap.metadata.hasPendingWrites) return; const d=snap.data(); if(d.ver===FBVER) return;
+  if($("pop").classList.contains("show")) return;
+  try{ const n=await unseal(JSON.parse(d.data)); FBVER=d.ver; DB=n; online=true; applyCfg(DB); setPeople(DB); try{localStorage.setItem(LS(),JSON.stringify(DB))}catch(e){} render(); if(!editId) syncExisting(); }catch(e){} },()=>{}); }
 function applyCfg(db){ const c=(db&&db.cfg)||{}; const ds=c.ds||540, de=c.de||1080, mn=c.min||2; const ch=ds!==DS||de!==DE; DS=ds; DE=de; MIN=mn; if(ch) buildTimeOpts(); }
 async function load(){
  try{
@@ -334,6 +355,10 @@ async function load(){
 }
 // 저장 직전에 최신본을 다시 받아서 내 변경만 얹음 → 동시에 고쳐도 남의 입력이 안 지워짐
 async function mutate(fn){
+ if(MODE==="fb"){ const {F,db:fdb}=await fb(); const ref=await fbRef(); let db;
+  FBVER=await fbRetry(()=>F.runTransaction(fdb,async tx=>{ const s=await tx.get(ref); if(!s.exists()) throw new Error("보드를 찾을 수 없음"); const cur=s.data();
+   db=await unseal(JSON.parse(cur.data)); prep(db); fn(db); clean(db); tx.update(ref,{data:JSON.stringify(await seal(db)),ver:cur.ver+1,t:Date.now()}); return cur.ver+1; }));
+  DB=db; online=true; applyCfg(db); setPeople(db); try{localStorage.setItem(LS(),JSON.stringify(DB))}catch(e){} render(); return; }
  const db=await getRemote();
  if(!Array.isArray(db.people)||!db.people.length) db.people=PPL.map(o=>({...o}));
  if(!db.team) db.team=TEAM;
@@ -347,6 +372,8 @@ async function mutate(fn){
  DB=db; online=true; applyCfg(db); setPeople(db); try{localStorage.setItem(LS(),JSON.stringify(DB))}catch(e){} render();
 }
 
+function prep(db){ if(!Array.isArray(db.people)||!db.people.length) db.people=PPL.map(o=>({...o})); if(!db.team) db.team=TEAM; if(!Array.isArray(db.items)) db.items=[]; }
+function clean(db){ const t=ymd(new Date()); db.items=db.items.filter(it=>!it.from||(it.rep&&it.rep.length)||(it.to||it.from)>=t); db.items.forEach(it=>{ if(it.skip) it.skip=it.skip.filter(d=>d>=t) }); }
 // ===== 그리기 =====
 const $=id=>document.getElementById(id);
 const pct=m=>((m-DS)/(DE-DS)*100);
@@ -892,7 +919,7 @@ function showApp(){ $("welcome").style.display="none"; $("pwBox").style.display=
 function askPw(msg){ $("app").style.display="none"; $("tabbar").style.display="none"; $("pwBox").style.display="block"; $("sync").textContent="🔒 잠김"; $("pwMsg").textContent=msg||"이 일정보드는 팀 암호로 잠겨 있습니다. 팀원에게 받은 암호를 넣어 주세요."; }
 async function usePw(pw,remember){ KEY=await mkKey(pw); if(remember) try{localStorage.setItem(LS("pw"),pw)}catch(e){} }
 function inviteLink(){ const pw=(()=>{try{return localStorage.getItem(LS("pw"))||""}catch(e){return ""}})();
- return location.origin+location.pathname+(BIN===OUR_BIN?"":"?b="+BIN)+(pw?"#k="+encodeURIComponent(pw):""); }
+ return location.origin+location.pathname+(BIN===OUR_BIN?"":(MODE==="fb"?"?f=":"?b=")+BIN)+(pw?"#k="+encodeURIComponent(pw):""); }
 function renderSec(){
  const link=inviteLink();
  let h='<div class="hint" style="margin-bottom:6px">팀원에게 이 링크를 보내면 바로 열립니다'+(ENC?' (암호 포함 — 팀 단톡방에만 보내세요)':'')+'.</div>'+
@@ -914,12 +941,10 @@ async function makeBoard(){
  if(de<=ds) return toast("근무시간을 확인하세요"); if(pw.length<4) return toast("팀 암호는 4글자 이상");
  $("wMake").disabled=true; $("wMake").textContent="만드는 중…";
  try{
-  const r=await fetch("https://www.npoint.io/documents",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
-  const j=await r.json(); if(!j.token) throw new Error("칸 만들기 실패");
-  BIN=j.token; API="https://api.npoint.io/"+BIN; await usePw(pw,true);
+  const {F,db:fdb}=await fb(); MODE="fb"; BIN=F.doc(F.collection(fdb,"boards")).id; API=null; await usePw(pw,true);
   const db={team,people:names.map((n,i)=>({id:"p"+(i+1),name:n})),items:[],cfg:{ds,de,min:2}};
   await putRemote(db);
-  history.replaceState(null,"",location.pathname+"?b="+BIN);
+  history.replaceState(null,"",location.pathname+"?f="+BIN); fbWatch();
   DB=db; applyCfg(db); setPeople(db); showApp(); render(); goTab("set"); renderSec();
   toast("만들었습니다! 아래 초대 링크를 팀원에게 보내세요");
  }catch(e){ toast("만들기 실패: "+e.message+" (인터넷 차단 여부 확인)"); }
@@ -957,7 +982,7 @@ async function boot(){
  if(hk){ await usePw(hk,true); history.replaceState(null,"",location.pathname+location.search); }
  else { try{const pw=localStorage.getItem(LS("pw")); if(pw) await usePw(pw,false);}catch(e){} }
  goTab("today"); await load();
- setInterval(()=>{ if(!document.hidden && !$("pop").classList.contains("show") && $("app").style.display!=="none") load() },30000);
+ if(MODE==="fb") fbWatch(); else setInterval(()=>{ if(!document.hidden && !$("pop").classList.contains("show") && $("app").style.display!=="none") load() },30000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden && $("app").style.display!=="none") load()});
 }
 boot();
