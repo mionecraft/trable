@@ -81,6 +81,20 @@ input[type=text]{flex:1;min-width:140px}
 .hint{font-size:12px;color:var(--mut)}
 .undated li{margin:4px 0;font-size:14px}
 .x{border:0;background:#f1f3f7;border-radius:8px;padding:3px 8px;font-size:12px;cursor:pointer;margin-left:6px}
+/* 공개용: 이미 팀이 있으면 / 내가 쓰던 보드 / 만든 직후 열쇠 안내 */
+.already{background:var(--yelbg);border:2px solid var(--yel);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.5}
+.already b{color:#8a5a00}
+.myb{margin:0 0 14px}.myb h3{font-size:14px;margin:0 0 6px}
+.myb a{display:flex;align-items:center;gap:8px;padding:9px 12px;border:2px solid var(--line);border-radius:10px;margin:5px 0;text-decoration:none;color:var(--ink);font-weight:800;background:#fff}
+.myb a:hover{border-color:var(--navy)} .myb a span{margin-left:auto;font-size:12px;color:var(--mut);font-weight:600}
+.keyp{position:fixed;inset:0;background:rgba(20,30,60,.55);display:none;align-items:center;justify-content:center;z-index:70;padding:14px}
+.keyp.show{display:flex}
+.keyc{background:#fff;border:3px solid var(--navy);border-radius:18px;padding:20px;max-width:460px;width:100%}
+.keyc h3{margin:0 0 6px;font-size:20px}.keyc p{margin:6px 0;font-size:14px;line-height:1.5}
+.keyc input{width:100%;font-size:13px;padding:9px;border:2px solid var(--line);border-radius:10px;margin:8px 0}
+.keyc .kb{display:flex;gap:6px;flex-wrap:wrap}.keyc .kb button{flex:1;min-width:120px;padding:11px;border-radius:10px;border:2px solid var(--navy);background:#fff;font-weight:800;font-size:14px;cursor:pointer}
+.keyc .kb .main{background:var(--navy);color:#fff}
+.keyc .warn{background:var(--redbg);color:#a3171c;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700}
 /* 팝업 */
 .pop{position:fixed;inset:0;background:rgba(20,30,60,.35);display:none;align-items:flex-end;justify-content:center;z-index:50}
 .pop.show{display:flex}
@@ -139,6 +153,8 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 
 <!-- 처음 온 사람: 우리 팀 보드 만들기 -->
 <section class="card" id="welcome" style="display:none">
+ <div class="already">👋 <b>이미 우리 팀 보드가 있나요?</b><br>여기서 만들지 말고, 보드를 만든 분께 받은 <b>초대 링크</b>로 들어오세요. 여기서 다시 만들면 <b>다른 보드가 새로 생겨요.</b></div>
+ <div class="myb" id="myBoards" style="display:none"></div>
  <h2>우리 팀 일정보드 만들기</h2>
  <p style="margin:0 0 10px;font-size:14px">근무시간에 <b>전화 받을 사람이 남는지</b> 한눈에 보는 팀 일정판입니다. 연가·출장·교육·육아시간을 넣으면 <b style="color:#c4282d">혼자 근무·아무도 없는 시간</b>을 빨갛게 알려 주고, 넣기 전에 미리 경고해 줍니다. 회원가입 없이 1분이면 만듭니다.</p>
  <div class="form">
@@ -230,6 +246,14 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 </div>
 </div>
 
+<div class="keyp" id="keyPop"><div class="keyc">
+ <h3>🔑 이 링크가 우리 팀 열쇠예요</h3>
+ <p>팀원에게 이 링크를 보내면 바로 같은 보드가 열려요. <b>팀 암호도 들어 있으니 팀 단톡방에만</b> 보내 주세요.</p>
+ <input type="text" id="keyLink" readonly>
+ <p class="warn">⚠ 링크를 잃어버리면 다시 찾을 수 없어요. 저장소에서 팀 목록을 볼 수 없게 막아 두었기 때문이에요. 꼭 단톡방이나 내 메일에 남겨 두세요.</p>
+ <div class="kb" style="margin-top:10px"><button type="button" class="main" id="keyCopy">📋 링크 복사</button><button type="button" id="keyShare">📤 보내기</button><button type="button" id="keyMail">✉️ 내 메일로</button></div>
+ <div class="kb" style="margin-top:8px"><button type="button" id="keyDone">저장했어요, 보드로 가기</button></div>
+</div></div>
 <div class="pop" id="pop"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -920,6 +944,15 @@ function askPw(msg){ $("app").style.display="none"; $("tabbar").style.display="n
 async function usePw(pw,remember){ KEY=await mkKey(pw); if(remember) try{localStorage.setItem(LS("pw"),pw)}catch(e){} }
 function inviteLink(){ const pw=(()=>{try{return localStorage.getItem(LS("pw"))||""}catch(e){return ""}})();
  return location.origin+location.pathname+(BIN===OUR_BIN?"":(MODE==="fb"?"?f=":"?b=")+BIN)+(pw?"#k="+encodeURIComponent(pw):""); }
+// ===== 공개용: 이 PC에서 열었던 보드 기억 / 만든 직후 열쇠 안내 =====
+function myList(){ try{ return JSON.parse(localStorage.getItem("teamboard_my")||"[]") }catch(e){ return [] } }
+function rememberBoard(){ if(!BIN||BIN===OUR_BIN) return; const L=myList().filter(x=>x.id!==BIN);
+ L.unshift({id:BIN,m:MODE,name:(DB&&DB.team)||TEAM||"우리 팀",t:Date.now()}); try{ localStorage.setItem("teamboard_my",JSON.stringify(L.slice(0,8))) }catch(e){} }
+function renderMyBoards(){ const L=myList(), box=$("myBoards"); if(!L.length){ box.style.display="none"; return; }
+ box.innerHTML='<h3>📌 이 PC에서 열었던 보드</h3>'+L.map(x=>'<a href="'+location.pathname+(x.m==="fb"?"?f=":"?b=")+encodeURIComponent(x.id)+'">🗓 '+esc(x.name)+'<span>'+md(ymd(new Date(x.t)))+' 열어 봄</span></a>').join("");
+ box.style.display="block"; }
+function showKey(){ const link=inviteLink(); $("keyLink").value=link; if(!navigator.share) $("keyShare").style.display="none"; $("keyPop").classList.add("show"); }
+function keyCopy(){ const i=$("keyLink"); i.select(); (navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(()=>toast("복사했습니다. 단톡방에 붙여 넣으세요")).catch(()=>{ try{document.execCommand("copy"); toast("복사했습니다")}catch(e){ toast("길게 눌러 직접 복사해 주세요") } }); }
 function renderSec(){
  const link=inviteLink();
  let h='<div class="hint" style="margin-bottom:6px">팀원에게 이 링크를 보내면 바로 열립니다'+(ENC?' (암호 포함 — 팀 단톡방에만 보내세요)':'')+'.</div>'+
@@ -946,7 +979,7 @@ async function makeBoard(){
   await putRemote(db);
   history.replaceState(null,"",location.pathname+"?f="+BIN); fbWatch();
   DB=db; applyCfg(db); setPeople(db); showApp(); render(); goTab("set"); renderSec();
-  toast("만들었습니다! 아래 초대 링크를 팀원에게 보내세요");
+  online=true; render(); rememberBoard(); showKey();
  }catch(e){ toast("만들기 실패: "+e.message+" (인터넷 차단 여부 확인)"); }
  $("wMake").disabled=false; $("wMake").textContent="우리 팀 보드 만들기";
 }
@@ -977,11 +1010,15 @@ async function boot(){
    if(!confirm("이 기기에 남은 내용(일정 "+c.items.length+"건)으로 저장소를 덮어쓸까요?")) return;
    try{ await putRemote(c); toast("되살렸습니다"); load(); }catch(e2){ toast("실패: "+e2.message); } }
  });
- if(!BIN){ $("welcome").style.display="block"; $("teamTitle").textContent="팀 일정보드"; $("sync").textContent=""; return; }
+ $("keyCopy").onclick=keyCopy;
+ $("keyShare").onclick=()=>navigator.share({title:(DB.team||"우리 팀")+" 일정보드",text:"우리 팀 일정보드 초대 링크예요 (팀원끼리만)",url:$("keyLink").value}).catch(()=>{});
+ $("keyMail").onclick=()=>{ location.href="mailto:?subject="+encodeURIComponent("["+(DB.team||"우리 팀")+"] 일정보드 링크 (보관용)")+"&body="+encodeURIComponent("우리 팀 일정보드 열쇠 링크입니다. 잃어버리지 않게 보관하세요.\n\n"+$("keyLink").value); };
+ $("keyDone").onclick=()=>$("keyPop").classList.remove("show");
+ if(!BIN){ renderMyBoards(); $("welcome").style.display="block"; $("teamTitle").textContent="팀 일정보드"; $("sync").textContent=""; return; }
  const hk=new URLSearchParams(location.hash.slice(1)).get("k");
  if(hk){ await usePw(hk,true); history.replaceState(null,"",location.pathname+location.search); }
  else { try{const pw=localStorage.getItem(LS("pw")); if(pw) await usePw(pw,false);}catch(e){} }
- goTab("today"); await load();
+ goTab("today"); await load(); if(online) rememberBoard();
  if(MODE==="fb") fbWatch(); else setInterval(()=>{ if(!document.hidden && !$("pop").classList.contains("show") && $("app").style.display!=="none") load() },30000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden && $("app").style.display!=="none") load()});
 }
