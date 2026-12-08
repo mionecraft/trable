@@ -130,6 +130,24 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 .exist b{color:var(--navy)}.exist .eb{display:inline-block;margin:4px 6px 0 0;padding:5px 10px;border-radius:16px;border:2px solid var(--navy);background:#fff;font-weight:800;font-size:13px;cursor:pointer;color:var(--navy)}
 .exist .eb.on{background:var(--navy);color:#fff}
 @media(min-width:760px){.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid2 .card{margin-bottom:0}}
+/* ===== 위젯(요약) 모드 ?mini=1 ===== */
+#mini{display:none}
+body.wmode .wrap{padding:6px 6px 6px}
+body.wmode header,body.wmode #tabbar,body.wmode #app>*:not(#mini){display:none!important}
+body.wmode #mini{display:block}
+#mini.card{padding:10px;margin:0;box-shadow:none;border-width:2px;border-radius:12px}
+.mtop{display:flex;align-items:baseline;gap:6px;margin-bottom:6px}
+.mtop b{font-size:15px;font-weight:900;color:var(--navy)}
+.mtop span{margin-left:auto;font-size:11px;color:var(--mut)}
+#mini .callnow{font-size:13px;padding:6px 8px;margin-bottom:6px;border-radius:9px}
+.mppl{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px}
+.mp{font-size:12px;padding:4px 6px;border-radius:8px;border:1.5px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp.in{background:var(--okbg);border-color:#9fdcbf}.mp.out{background:#f1f3f7;color:#7a869c}
+.mp b{color:var(--ink)}.mp.out b{color:#7a869c}
+.mal{font-size:12px;padding:4px 7px;border-radius:8px;margin-bottom:3px;background:var(--redbg);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mal.zero{background:#a01b20;color:#fff}
+.mok{font-size:12px;color:#2b8a3e;padding:2px 2px 4px}
+.mbig{display:block;text-align:right;font-size:12px;font-weight:800;color:var(--navy);margin-top:4px;text-decoration:none}
 </style>
 </head>
 <body>
@@ -159,6 +177,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 </section>
 
 <div id="app" style="display:none">
+<div id="mini" class="card"><div class="mtop"><b id="mDate"></b><span id="mSync"></span></div><div id="mCall" class="callnow"></div><div class="mppl" id="mPpl"></div><div id="mAl"></div><a href="#" class="mbig" id="mBig">크게 보기 ↗</a></div>
 <!-- ① 오늘 -->
 <div class="tab" data-tab="today">
  <div class="grid2">
@@ -238,6 +257,7 @@ textarea{font:inherit;font-size:14px;width:100%;padding:8px;border:2px solid var
 // 우리 팀(/team/ 주소)은 원래 쓰던 칸, 공개용(/board/)은 팀마다 새 칸(?b=칸번호)
 const OUR_BIN="9e4cd48123e5dd28804d";
 const QS=new URLSearchParams(location.search);
+const MINI=QS.get("mini")==="1"; // 위젯(요약) 모드
 const ADMQ=/(^|[#&])admin\b/.test(location.hash);
 let BIN=QS.get("b")||(/\/team\/?(index\.html)?$/.test(location.pathname)?OUR_BIN:null);
 let API=BIN?"https://api.npoint.io/"+BIN:null;
@@ -418,12 +438,29 @@ function render(){ admGate();
   });
  }
  $("alerts").innerHTML=al.length?al.map(x=>'<div class="al '+(x.g.inP.length?'one':'zero')+'" data-go="'+x.s+'"><span class="tag">⚠ '+x.g.inP.length+'명</span><b>'+md(x.s)+'</b> '+hm(x.g.a)+'~'+hm(x.g.b)+'<span class="alw">'+funTxt(x.g)+'</span></div>').join(""):'<div class="none">🍀 평화로운 팀! 항상 '+MIN+'명 이상 근무 중이에요</div>';
+ if(MINI) renderMini(today,mins,al);
  $("alHint").textContent="근무시간("+hm(DS)+"~"+hm(DE)+")에 "+(MIN>1?(MIN-1)+"명 이하로":"아무도 없이")+" 남는 때 · 누르면 달력으로";
  // 월별 달력
  renderCal(today);
  // 미정
  const und=DB.items.filter(it=>!it.from);
  $("undated").innerHTML=und.length?und.map(it=>'<li><b>'+NM(it.who)+'</b> '+it.kind+(it.memo?' — '+esc(it.memo):'')+'<button class="x" data-del="'+it.id+'">지우기</button></li>').join(""):'<li class="none">없음</li>';
+}
+
+// ===== 위젯(요약) 모드 =====
+function renderMini(today,mins,al){
+ const now=new Date();
+ $("mDate").textContent="오늘 "+md(today);
+ $("mSync").innerHTML=online?pad(now.getHours())+":"+pad(now.getMinutes())+" 갱신":'<b style="color:#e5484d">연결 안 됨</b>';
+ $("mCall").className=$("callnow").className; $("mCall").textContent=$("callnow").textContent;
+ if(isWork(today)){
+  const info=dayInfo(DB.items,today), t=Math.min(Math.max(mins,DS),DE-1);
+  $("mPpl").innerHTML=PEOPLE.map(p=>{ const x=info.away[p].find(x=>x.a<=t&&t<x.b);
+   const later=!x&&info.away[p].find(x=>x.a>t);
+   const st=x?(x.a<=DS&&x.b>=DE?x.it.kind:x.it.kind+" ~"+hm(x.b)):later?(KS[later.it.kind]||later.it.kind)+" "+hm(later.a)+"~":"근무 중";
+   return '<div class="mp '+(x?'out':'in')+'" title="'+esc(NM(p)+" "+st)+'"><b>'+esc(SN(p))+'</b> '+esc(st)+'</div>'; }).join("");
+ }else $("mPpl").innerHTML="";
+ $("mAl").innerHTML=al.length?al.slice(0,3).map(x=>'<div class="mal '+(x.g.inP.length?'one':'zero')+'">⚠ '+md(x.s)+' '+hm(x.g.a)+'~'+hm(x.g.b)+' '+esc(lowTxt(x.g))+'</div>').join("")+(al.length>3?'<div class="mok" style="color:#a01b20">외 '+(al.length-3)+'건 더</div>':''):'<div class="mok">🍀 앞으로 인원 부족 없음</div>';
 }
 
 // ===== 월별 달력 =====
@@ -929,6 +966,9 @@ async function makeBoard(){
 // ===== 시작 =====
 async function boot(){
  init();
+ if(MINI){ document.body.classList.add("wmode"); document.title="일정보드 위젯";
+  const big=()=>{ const u=new URL(location.href); u.searchParams.delete("mini"); window.open(u.toString(),"_blank"); };
+  $("mBig").onclick=e=>{e.preventDefault(); big();}; $("mAl").onclick=big; }
  document.querySelectorAll("[data-go-tab]").forEach(b=>b.onclick=()=>{goTab(b.dataset.goTab); if(b.dataset.goTab==="set") renderSec(); window.scrollTo(0,0);});
  document.querySelectorAll("[data-sub]").forEach(b=>b.onclick=()=>goSub(b.dataset.sub));
  $("formCard").addEventListener("change",()=>setTimeout(updWarn,0));
